@@ -3,7 +3,6 @@ import { icuVisitInputSchema } from '../../src/domain/schemas/clinical';
 
 const valid = () => ({
   medicalCenterId: crypto.randomUUID(),
-  medicalCenterName: 'Central Hospital',
   unitId: crypto.randomUUID(),
   visitDate: '2025-03-01',
 });
@@ -26,8 +25,7 @@ describe('icuVisitInputSchema', () => {
     expect(icuVisitInputSchema.safeParse({ ...valid(), visitDate: '01/03/2025' }).success).toBe(false);
   });
 
-  it('rejects a blank hospital name and over-long notes', () => {
-    expect(icuVisitInputSchema.safeParse({ ...valid(), medicalCenterName: '   ' }).success).toBe(false);
+  it('rejects over-long notes', () => {
     expect(icuVisitInputSchema.safeParse({ ...valid(), clinicalNotes: 'x'.repeat(2001) }).success).toBe(false);
   });
 

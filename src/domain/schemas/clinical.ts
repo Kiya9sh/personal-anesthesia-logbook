@@ -13,7 +13,6 @@ export const civilDateSchema = z
 
 export const icuVisitInputSchema = z.object({
   medicalCenterId: z.string().uuid(),
-  medicalCenterName: z.string().trim().min(1).max(80),
   unitId: z.string().uuid(),
   visitDate: civilDateSchema,
   patientId: z.string().uuid().optional(),
