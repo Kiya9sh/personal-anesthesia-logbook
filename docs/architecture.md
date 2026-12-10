@@ -359,7 +359,7 @@ Index notes:
 - `[isDeleted+x]` compound indexes serve date-range queries for live rows: `where('[isDeleted+visitDate]').between([0, from], [0, to], true, true)`.
 - `*techniqueIds` (multi-entry) serves technique distribution reports.
 - `scopeKey` serves the uniqueness check in R4.
-- Seed data (built-in techniques, non-OR procedure types, a starter list of surgical specialties) is written by a version-1 `populate` hook, idempotent by `builtInKey` and `key`. Medical centers are not seeded.
+- Seed data (built-in techniques, non-OR procedure types, a starter list of surgical specialties) is written on every open by `ensureBuiltIns` (`src/data/db/seed.ts`), idempotent by `builtInKey` and `key`. This replaces Dexie's `populate` hook, which runs only when a database is created and would miss built-ins added in later versions. Medical centers are not seeded.
 
 ---
 

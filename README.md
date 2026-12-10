@@ -2,7 +2,7 @@
 
 An offline-first Progressive Web App for anesthesiologists to record and analyse their clinical activity: ICU visits, operating-room cases, and non-operating-room anesthesia procedures.
 
-Status: early development. Step 2 (project structure) is in place. The database, modules, statistics, backup and PWA features are not yet implemented.
+Status: early development. The database layer and base repository (Step 3) are written and not yet verified by CI. Clinical modules, statistics, backup and PWA features are not yet implemented.
 
 ## Principles
 
