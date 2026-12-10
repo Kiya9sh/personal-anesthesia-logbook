@@ -11,6 +11,8 @@ export const civilDateSchema = z
   .refine((value) => value >= EARLIEST_CIVIL_DATE, 'Date is before 2000-01-01')
   .refine((value) => value <= todayCivil(), 'Date is in the future');
 
+export const medicalCenterNameSchema = z.string().trim().min(1).max(80);
+
 export const icuVisitInputSchema = z.object({
   medicalCenterId: z.string().uuid(),
   unitId: z.string().uuid(),
