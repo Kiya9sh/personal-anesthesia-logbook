@@ -1,4 +1,4 @@
-import type { ReportTable } from './period';
+import type { ReportTable } from '../../domain/reports/period';
 
 /** Escapes one field for CSV: quotes it when it contains a comma, quote or line break, and doubles any quotes. */
 export function csvField(value: string | number): string {

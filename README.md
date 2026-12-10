@@ -2,7 +2,7 @@
 
 An offline-first Progressive Web App for anesthesiologists to record and analyse their clinical activity: ICU visits, operating-room cases, and non-operating-room anesthesia procedures.
 
-Status: early development. Commit b2eb1a8 passed CI, covering the database layer, the ICU, operating-room and non-OR repositories, aggregate counts, the statistics engine, the medical center rename rule, the encrypted backup and restore module and Jalali date conversion. The report periods and CSV and Markdown rendering are written and not yet in CI. The user interface and PWA features are not yet implemented.
+Status: early development. Commit b2eb1a8 passed CI, covering the database layer, the ICU, operating-room and non-OR repositories, aggregate counts, the statistics engine, the medical center rename rule, the encrypted backup and restore module and Jalali date conversion. The report periods and CSV and Markdown rendering are written and not yet in CI. The PWA shell (manifest, service worker with an update prompt, persistent storage request) is written and not yet in CI. The clinical screens, dashboard and reports UI are not yet implemented.
 
 ## Principles
 
