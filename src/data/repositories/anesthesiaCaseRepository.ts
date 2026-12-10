@@ -1,0 +1,45 @@
+import { anesthesiaCaseInputSchema } from '../../domain/schemas/clinical';
+import type { AnesthesiaCase } from '../../domain/types';
+import { writeAudit } from '../audit/auditWriter';
+import type { LogbookDb } from '../db/logbookDb';
+import { newBaseFields } from '../records';
+import { BaseRepository } from './baseRepository';
+import { requireActiveTechniques, requireLiveCenter, requireLivePatient, requireLiveProcedure } from './references';
+
+export class AnesthesiaCaseRepository extends BaseRepository<AnesthesiaCase> {
+  constructor(db: LogbookDb) {
+    super(db, db.anesthesiaCases);
+  }
+
+  /**
+   * Validates the input, checks every reference, then writes the case and its audit entry in one transaction.
+   * The hospital name is taken from the center record.
+   */
+  async createCase(input: unknown): Promise<AnesthesiaCase> {
+    const data = anesthesiaCaseInputSchema.parse(input);
+    return this.db.transaction(
+      'rw',
+      [
+        this.db.medicalCenters,
+        this.db.patients,
+        this.db.procedureTypes,
+        this.db.anesthesiaTechniques,
+        this.db.anesthesiaCases,
+        this.db.auditLogs,
+      ],
+      async () => {
+        const center = await requireLiveCenter(this.db, data.medicalCenterId);
+        await requireLiveProcedure(this.db, data.specialtyId, 'OR_SPECIALTY');
+        if (data.procedureTypeId !== undefined) {
+          await requireLiveProcedure(this.db, data.procedureTypeId, 'OR_PROCEDURE');
+        }
+        await requireActiveTechniques(this.db, data.techniqueIds);
+        if (data.patientId !== undefined) await requireLivePatient(this.db, data.patientId);
+        const record: AnesthesiaCase = { ...newBaseFields(), ...data, medicalCenterName: center.name };
+        await this.db.anesthesiaCases.add(record);
+        await writeAudit(this.db, { action: 'create', entityType: 'anesthesiaCases', entityId: record.id });
+        return record;
+      },
+    );
+  }
+}

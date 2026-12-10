@@ -4,18 +4,12 @@ import { writeAudit } from '../audit/auditWriter';
 import type { LogbookDb } from '../db/logbookDb';
 import { newBaseFields } from '../records';
 import { BaseRepository } from './baseRepository';
+import { requireIcuUnit, requireLiveCenter, requireLivePatient } from './references';
 
 export class DuplicateVisitError extends Error {
   constructor() {
     super('This patient already has an ICU visit at this medical center on this day');
     this.name = 'DuplicateVisitError';
-  }
-}
-
-export class InvalidReferenceError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidReferenceError';
   }
 }
 
@@ -35,14 +29,10 @@ export class IcuVisitRepository extends BaseRepository<ICUVisit> {
       'rw',
       [this.db.medicalCenters, this.db.patients, this.db.icuVisits, this.db.auditLogs],
       async () => {
-        const center = await this.db.medicalCenters.get(data.medicalCenterId);
-        if (!center || center.isDeleted === 1) throw new InvalidReferenceError('Medical center not found');
-        if (!center.icuUnits.some((unit) => unit.id === data.unitId && unit.isActive)) {
-          throw new InvalidReferenceError('ICU unit not found at this medical center');
-        }
+        const center = await requireLiveCenter(this.db, data.medicalCenterId);
+        requireIcuUnit(center, data.unitId);
         if (data.patientId !== undefined) {
-          const patient = await this.db.patients.get(data.patientId);
-          if (!patient || patient.isDeleted === 1) throw new InvalidReferenceError('Patient not found');
+          await requireLivePatient(this.db, data.patientId);
           const existing = await this.db.icuVisits
             .where('[medicalCenterId+visitDate+patientId]')
             .equals([data.medicalCenterId, data.visitDate, data.patientId])

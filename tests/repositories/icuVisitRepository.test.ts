@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LogbookDb } from '../../src/data/db/logbookDb';
 import { BaseRepository } from '../../src/data/repositories/baseRepository';
-import {
-  DuplicateVisitError,
-  IcuVisitRepository,
-  InvalidReferenceError,
-} from '../../src/data/repositories/icuVisitRepository';
+import { DuplicateVisitError, IcuVisitRepository } from '../../src/data/repositories/icuVisitRepository';
+import { InvalidReferenceError } from '../../src/data/repositories/references';
 import { openTestDb } from '../helpers';
 
 const UNIT_ID = crypto.randomUUID();
