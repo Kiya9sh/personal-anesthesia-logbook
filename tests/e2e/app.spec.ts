@@ -20,7 +20,7 @@ test('records clinical activity, views reports, and reopens offline', async ({ p
   await page.getByRole('button', { name: 'Operating room', exact: true }).first().click();
   await page.getByRole('button', { name: 'Add entry' }).click();
   await page.getByLabel('Medical center').selectOption({ label: 'Central Hospital' });
-  await page.getByLabel('Procedure description').fill('Appendectomy');
+  await page.getByRole('textbox', { name: 'Procedure description' }).fill('Appendectomy');
   await page.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Appendectomy')).toBeVisible();
 
