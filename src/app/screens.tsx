@@ -217,7 +217,7 @@ function RemindersScreen({ db, data, calendar, onRefresh }: RemindersProps) {
       {open.length === 0 ? <EmptyState>{t('noReminders')}</EmptyState> : <div className="reminder-list">{open.map((reminder) => <ReminderRow key={reminder.id} reminder={reminder} data={data} calendar={calendar} db={db} onRefresh={onRefresh} />)}</div>}
     </div>
     {finished.length > 0 && <div className="panel records-panel"><div className="panel-heading"><div><h2>{t('done')}</h2><p>{finished.length}</p></div></div>
-      <div className="reminder-list">{finished.map((reminder) => <ReminderRow key={reminder.id} reminder={reminder} data={data} calendar={calendar} db={db} onRefresh={onRefresh} />)}</div>}
+      <div className="reminder-list">{finished.map((reminder) => <ReminderRow key={reminder.id} reminder={reminder} data={data} calendar={calendar} db={db} onRefresh={onRefresh} />)}</div>
     </div>}
   </section>;
 }
