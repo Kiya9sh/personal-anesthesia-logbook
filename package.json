@@ -6,20 +6,32 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build"
+    "test:e2e": "playwright test",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
     "dexie": "^4.0.11",
+    "i18next": "^25.5.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-hook-form": "^7.65.0",
+    "react-i18next": "^16.3.5",
+    "recharts": "^2.15.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "autoprefixer": "^10.4.21",
+    "@playwright/test": "^1.55.0",
     "fake-indexeddb": "^5.0.2",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",

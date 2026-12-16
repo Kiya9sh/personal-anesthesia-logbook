@@ -35,6 +35,17 @@ export interface ICUUnit {
   isActive: boolean;
 }
 
+export type PatientSex = 'female' | 'male' | 'other';
+
+/**
+ * Demographics captured with an entry. They are optional and stored on the record itself, so an entry
+ * keeps the age and sex it was recorded with even when no patient record was selected.
+ */
+export interface PatientDemographics {
+  patientAgeYears?: number;
+  patientSex?: PatientSex;
+}
+
 export interface MedicalCenter extends BaseRecord {
   name: string;
   shortName?: string;
@@ -71,7 +82,7 @@ export interface AnesthesiaTechnique extends BaseRecord {
 }
 
 /** The hospital name is a snapshot kept in sync on rename (architecture rule R9). */
-export interface ICUVisit extends BaseRecord {
+export interface ICUVisit extends BaseRecord, PatientDemographics {
   medicalCenterId: UUID;
   medicalCenterName: string;
   unitId: UUID;
@@ -80,7 +91,7 @@ export interface ICUVisit extends BaseRecord {
   clinicalNotes?: string;
 }
 
-export interface AnesthesiaCase extends BaseRecord {
+export interface AnesthesiaCase extends BaseRecord, PatientDemographics {
   medicalCenterId: UUID;
   medicalCenterName: string;
   caseDate: CivilDate;
@@ -95,7 +106,7 @@ export interface AnesthesiaCase extends BaseRecord {
   notes?: string;
 }
 
-export interface NonORProcedure extends BaseRecord {
+export interface NonORProcedure extends BaseRecord, PatientDemographics {
   medicalCenterId: UUID;
   medicalCenterName: string;
   procedureTypeId: UUID;
@@ -108,7 +119,7 @@ export interface NonORProcedure extends BaseRecord {
 }
 
 /** Patients for one scope who were not entered individually (additive counting, rule R3). */
-export interface AggregateActivity extends BaseRecord {
+export interface AggregateActivity extends BaseRecord, PatientDemographics {
   module: Module;
   medicalCenterId: UUID;
   scopeDate: CivilDate;
@@ -116,6 +127,22 @@ export interface AggregateActivity extends BaseRecord {
   scopeKey: string;
   count: number;
   notes?: string;
+}
+
+/**
+ * An optional follow-up the user wants to be reminded of inside the app (a lab result to check,
+ * a patient to review). Nothing is scheduled or sent by the device: reminders are only listed in the app.
+ */
+export interface Reminder extends BaseRecord {
+  patientId?: UUID;
+  medicalCenterId?: UUID;
+  dueDate: CivilDate;
+  reason: string;
+  notes?: string;
+  completedAt: IsoTimestamp | null;
+  /** The entry the reminder was written from, when it came from a clinical form. */
+  sourceKind?: 'icu' | 'or' | 'nonOr';
+  sourceId?: UUID;
 }
 
 export interface AppSettings {

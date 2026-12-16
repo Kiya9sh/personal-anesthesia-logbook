@@ -2,7 +2,7 @@
 
 An offline-first Progressive Web App for anesthesiologists to record and analyse their clinical activity: ICU visits, operating-room cases, and non-operating-room anesthesia procedures.
 
-Status: early development. Commit b2eb1a8 passed CI, covering the database layer, the ICU, operating-room and non-OR repositories, aggregate counts, the statistics engine, the medical center rename rule, the encrypted backup and restore module and Jalali date conversion. The report periods and CSV and Markdown rendering are written and not yet in CI. The PWA shell (manifest, service worker with an update prompt, persistent storage request) is written and not yet in CI. The clinical screens, dashboard and reports UI are not yet implemented.
+Status: first functional offline-first release in development. The app includes local ICU, OR and non-OR recording, aggregate counts, dashboard statistics, reports, bilingual settings, encrypted backup/restore, and a PWA shell with GitHub Pages deployment workflow. Automated browser tests exercise entry, reports, manifest and offline reload.
 
 ## Principles
 
@@ -17,6 +17,11 @@ React, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, Dexie.js (IndexedDB),
 ## Documentation
 
 - [Architecture and database schema](docs/architecture.md)
+- [User guide and privacy notes](docs/user-guide.md)
+
+## Run and publish
+
+Use Node 22 or later: `npm install`, `npm run typecheck`, `npm test`, `npm run build`. `npm run dev` starts the Vite development server. The GitHub Pages workflow builds the static app under `/personal-anesthesia-logbook/` and deploys it when a change reaches `main`. Enable **Settings → Pages → Build and deployment → GitHub Actions** once in the repository. GitHub Pages serves the site publicly; the app bundle contains no user records, and clinical data remains in each browser's local IndexedDB.
 
 ## Repository layout
 

@@ -1,6 +1,6 @@
 # Personal Anesthesia Practice Logbook: Step 1 Architecture and Database Schema
 
-Status: v0.2. Decisions in section 13 are recorded. No code is written yet. Next: Step 2.
+Status: architecture baseline. The application now implements the local Dexie repositories, clinical entry and reporting screens, encrypted backup, bilingual preferences, and PWA/Pages scaffolding. See README and the user guide for current runtime behavior.
 
 ---
 
@@ -491,4 +491,4 @@ Each has the default I would apply if you do not change it.
 
 Implemented in this step: architecture, stack, layering, date conventions, domain types, counting rules, Dexie schema version 1, migration policy, backup format, security model, PWA update model, test and CI plan.
 
-Not yet done: no project, repository, code or tests exist. Step 2 creates the project and the repository structure above, after you validate sections 13 and 1 to 12.
+Implementation note: the original architecture was approved before code was written. The running implementation has evolved to schema version 2 to add the patient-per-clinical-day ICU lookup index; the migration preserves existing records. Features still requiring release verification are the full CI and Playwright run and the first GitHub Pages deployment.

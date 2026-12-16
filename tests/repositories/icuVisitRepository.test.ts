@@ -49,18 +49,27 @@ describe('IcuVisitRepository.createVisit', () => {
     expect(await db.icuVisits.count()).toBe(1);
   });
 
-  it('allows the same patient on another day, at another center, or with no patient ID', async () => {
+  it('allows the same patient on another day and rejects a second center on the same day', async () => {
     const { db, center, patientId, repo, visit } = await setup();
     const otherCenter = await createCenter(db, 'Second Hospital', 2);
     await repo.createVisit(visit({ patientId }));
 
     await repo.createVisit(visit({ patientId, visitDate: '2025-03-02' }));
-    await repo.createVisit(visit({ patientId, medicalCenterId: otherCenter.id }));
+    await expect(repo.createVisit(visit({ patientId, medicalCenterId: otherCenter.id }))).rejects.toBeInstanceOf(DuplicateVisitError);
     await repo.createVisit(visit());
     await repo.createVisit(visit());
 
     expect(center.id).not.toBe(otherCenter.id);
-    expect(await db.icuVisits.count()).toBe(5);
+    expect(await db.icuVisits.count()).toBe(4);
+  });
+
+  it('enforces the patient-day duplicate rule when updating a visit', async () => {
+    const { db, patientId, repo, visit } = await setup();
+    const first = await repo.createVisit(visit({ patientId }));
+    const second = await repo.createVisit(visit({ visitDate: '2025-03-02', patientId }));
+    await expect(repo.updateVisit(second.id, visit({ patientId }))).rejects.toBeInstanceOf(DuplicateVisitError);
+    expect(await db.icuVisits.get(second.id)).toMatchObject({ visitDate: '2025-03-02' });
+    expect(await db.icuVisits.get(first.id)).toBeDefined();
   });
 
   it('allows a new visit after the earlier one for that day was deleted', async () => {

@@ -11,6 +11,7 @@ export const BACKUP_STORES = [
   'anesthesiaCases',
   'nonORProcedures',
   'aggregateActivities',
+  'reminders',
   'appSettings',
   'auditLogs',
   'syncMetadata',

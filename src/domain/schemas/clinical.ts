@@ -13,11 +13,17 @@ export const civilDateSchema = z
 
 export const medicalCenterNameSchema = z.string().trim().min(1).max(80);
 
+/** Optional demographics: an entry may be recorded without them, as before. */
+const patientAgeSchema = z.number().int().min(0).max(130);
+const patientSexSchema = z.enum(['female', 'male', 'other']);
+
 export const icuVisitInputSchema = z.object({
   medicalCenterId: z.string().uuid(),
   unitId: z.string().uuid(),
   visitDate: civilDateSchema,
   patientId: z.string().uuid().optional(),
+  patientAgeYears: patientAgeSchema.optional(),
+  patientSex: patientSexSchema.optional(),
   clinicalNotes: z.string().trim().max(2000).optional(),
 });
 
@@ -32,6 +38,8 @@ export const anesthesiaCaseInputSchema = z
     medicalCenterId: z.string().uuid(),
     caseDate: civilDateSchema,
     patientId: z.string().uuid().optional(),
+    patientAgeYears: patientAgeSchema.optional(),
+    patientSex: patientSexSchema.optional(),
     specialtyId: z.string().uuid(),
     procedureTypeId: z.string().uuid().optional(),
     procedureText: z.string().trim().min(1).max(200).optional(),
@@ -51,6 +59,8 @@ export const nonORProcedureInputSchema = z.object({
   procedureTypeId: z.string().uuid(),
   caseDate: civilDateSchema,
   patientId: z.string().uuid().optional(),
+  patientAgeYears: patientAgeSchema.optional(),
+  patientSex: patientSexSchema.optional(),
   techniqueIds: techniqueIdsSchema.optional(),
   asaClass: asaClassSchema.optional(),
   durationMinutes: durationSchema.optional(),
@@ -64,5 +74,7 @@ export const aggregateInputSchema = z.object({
   scopeDate: civilDateSchema,
   scopeRefId: z.string().uuid(),
   count: z.number().int().min(0).max(5000),
+  patientAgeYears: patientAgeSchema.optional(),
+  patientSex: patientSexSchema.optional(),
   notes: z.string().trim().max(2000).optional(),
 });
