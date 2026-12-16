@@ -11,14 +11,20 @@ import {
   MIN_PASSPHRASE_LENGTH,
   NEWER_BACKUP,
   NOT_A_BACKUP,
+  PASSPHRASE_REQUIRED,
   PBKDF2_ITERATIONS,
   WRONG_PASSPHRASE,
+  JSON_BACKUP_FORMAT,
+  JSON_BACKUP_FORMAT_VERSION,
   backupEnvelopeSchema,
   backupPayloadSchema,
+  jsonBackupHeaderSchema,
+  jsonBackupSchema,
   headerAad,
   type BackupEnvelope,
   type BackupHeader,
   type BackupStores,
+  type JsonBackupHeader,
 } from './envelope';
 import { BACKUP_STORES, tableOf, type BackupStoreName, type StoredRow } from './stores';
 
@@ -30,7 +36,7 @@ export type RestoreMode = 'replace' | 'merge';
 export type RestoreCounts = Partial<Record<BackupStoreName, number>>;
 
 export interface OpenedBackup {
-  header: BackupHeader;
+  header: BackupHeader | JsonBackupHeader;
   stores: BackupStores;
 }
 
@@ -77,6 +83,21 @@ export async function createBackup(db: LogbookDb, passphrase: string, appVersion
   return text;
 }
 
+/** Produces a portable, unencrypted JSON backup for file-provider compatibility. */
+export async function createJsonBackup(db: LogbookDb, appVersion: string): Promise<string> {
+  const stores = await readAllStores(db);
+  const text = JSON.stringify({
+    format: JSON_BACKUP_FORMAT,
+    formatVersion: JSON_BACKUP_FORMAT_VERSION,
+    appVersion,
+    schemaVersion: SCHEMA_VERSION,
+    createdAt: nowIso(),
+    stores,
+  }, null, 2);
+  await recordBackupTaken(db);
+  return text;
+}
+
 async function recordBackupTaken(db: LogbookDb): Promise<void> {
   await db.transaction('rw', [db.syncMetadata, db.auditLogs], async () => {
     const current = await db.syncMetadata.get(DEVICE_ID);
@@ -86,13 +107,15 @@ async function recordBackupTaken(db: LogbookDb): Promise<void> {
   });
 }
 
-function parseEnvelope(text: string): BackupEnvelope {
-  let json: unknown;
+function parseJsonFile(text: string): unknown {
   try {
-    json = JSON.parse(text);
+    return JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     throw new BackupError(NOT_A_BACKUP);
   }
+}
+
+function parseEnvelope(json: unknown): BackupEnvelope {
   const parsed = backupEnvelopeSchema.safeParse(json);
   if (!parsed.success) throw new BackupError(NOT_A_BACKUP);
   return parsed.data;
@@ -124,10 +147,23 @@ function parseStores(plaintext: string): BackupStores {
   return parsed.data.stores;
 }
 
-/** Checks, decrypts and validates a backup file. Nothing is written to the database. */
-export async function readBackup(text: string, passphrase: string): Promise<OpenedBackup> {
-  const envelope = parseEnvelope(text);
+/** Reads and validates a portable JSON backup or a legacy encrypted backup. Nothing is written. */
+export async function readBackup(text: string, passphrase?: string): Promise<OpenedBackup> {
+  const json = parseJsonFile(text);
+  const plainHeader = jsonBackupHeaderSchema.safeParse(json);
+  if (plainHeader.success) {
+    if (plainHeader.data.schemaVersion > SCHEMA_VERSION) throw new BackupError(NEWER_BACKUP);
+    const plainBackup = jsonBackupSchema.safeParse(json);
+    if (!plainBackup.success) throw new BackupError(INVALID_CONTENTS);
+    return { header: plainHeader.data, stores: plainBackup.data.stores };
+  }
+  if (typeof json === 'object' && json !== null && 'format' in json && json.format === JSON_BACKUP_FORMAT) {
+    throw new BackupError(INVALID_CONTENTS);
+  }
+
+  const envelope = parseEnvelope(json);
   if (envelope.schemaVersion > SCHEMA_VERSION) throw new BackupError(NEWER_BACKUP);
+  if (!passphrase) throw new BackupError(PASSPHRASE_REQUIRED);
   const plaintext = await decryptEnvelope(envelope, passphrase);
   return { header: envelope, stores: parseStores(plaintext) };
 }

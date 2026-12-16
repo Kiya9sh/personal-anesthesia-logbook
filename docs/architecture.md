@@ -1,6 +1,6 @@
 # Personal Anesthesia Practice Logbook: Step 1 Architecture and Database Schema
 
-Status: architecture baseline. The application now implements the local Dexie repositories, clinical entry and reporting screens, encrypted backup, bilingual preferences, and PWA/Pages scaffolding. See README and the user guide for current runtime behavior.
+Status: architecture baseline. The application implements local Dexie repositories, clinical entry and reporting screens, portable JSON backup/restore, bilingual preferences, and PWA/Pages scaffolding. Older encrypted backups remain restorable. See README and the user guide for current runtime behavior.
 
 ---
 
@@ -9,7 +9,7 @@ Status: architecture baseline. The application now implements the local Dexie re
 1. Local first. All data stays in the browser's IndexedDB. There is no backend, no account, no analytics and no third-party request. The only data leaving the device is a file the user explicitly exports.
 2. One source of truth for numbers. Every count shown on the dashboard, in reports and in exports comes from one statistics engine. Components never sum raw rows.
 3. Data integrity before features. Invariants are enforced in the domain and repository layers, not only in forms.
-4. Minimal patient data. The app stores no national IDs or hospital record numbers. Patient names are optional and kept only on the device, encrypted in backups and left out of exports by default.
+4. Minimal patient data. The app stores no national IDs or hospital record numbers. Patient names are optional and kept only on the device; plain JSON backups include them, so backup files must be kept private. Names are left out of report exports by default.
 5. Future multi-user support is prepared by fields (`ownerId`, `id` as UUID, `updatedAt`, soft deletes), not by a backend. Sync is designed later as a separate module.
 
 ---
@@ -371,47 +371,32 @@ Index notes:
 - Upgrades are additive by default. A destructive change needs a separate decision and a note in `docs/`.
 - Opening the database never deletes it. If the stored database version is newer than the app supports (for example after a rollback to an older cached build), Dexie raises `VersionError`. The app then shows an "update required" screen and writes nothing.
 - The app calls `navigator.storage.persist()` at first run to reduce the risk of the browser evicting the data.
-- Before a version upgrade runs, the app writes a recovery snapshot (encrypted, see section 9) to the user's download folder only when the user chooses. Automatic snapshots are not stored in the same database, because a failed upgrade would take them with it.
+- Users can create a portable JSON recovery snapshot from Settings and store it outside the browser. The file is unencrypted and may contain patient details; the app warns users to keep it private.
 
 ---
 
-## 9. Backup, restore and encryption
+## 9. Backup, restore and data protection
 
-File format: `.plbackup` (JSON envelope).
+The default download is a portable UTF-8 JSON file (`anesthesia-logbook-YYYY-MM-DD.json`):
 
 ```ts
-interface BackupEnvelope {
-  format: 'personal-anesthesia-logbook.backup';
+interface JsonBackup {
+  format: 'personal-anesthesia-logbook.json-backup';
   formatVersion: 1;
-  appVersion: string;        // package version at export
-  schemaVersion: number;     // database schema version at export
+  appVersion: string;
+  schemaVersion: number;
   createdAt: IsoTimestamp;
-  kdf: { name: 'PBKDF2'; hash: 'SHA-256'; iterations: 600000; saltB64: string };
-  cipher: { name: 'AES-GCM'; ivB64: string; tagLength: 128 };
-  ciphertextB64: string;     // encrypted JSON payload
+  stores: Record<string, Array<{ id: string; [field: string]: unknown }>>;
 }
 ```
 
-- Encryption is on by default and cannot be turned off. Passphrase minimum 12 characters, with a strength hint.
-- Key: PBKDF2-HMAC-SHA256, 600,000 iterations, random 16-byte salt per file. Cipher: AES-256-GCM with a random 12-byte IV per file.
-- The envelope header (format, version, kdf and cipher parameters) is bound as additional authenticated data, so changing it fails decryption.
-- The payload holds all stores as arrays of records, plus a checksum (SHA-256 of canonical JSON) for an extra integrity check.
-- Plain JSON export is not offered in v1. Readable exports are the CSV and Markdown reports, which contain aggregates and no patient identifiers unless the user selects that option.
-- The app warns that a forgotten passphrase cannot be recovered.
+- JSON backups are intentionally unencrypted for compatibility with iOS Files and other file providers. They contain all local stores, including patient names, history and events. The app warns users to keep the file private and never upload or share it.
+- Restore accepts JSON without a passphrase. Existing encrypted `.plbackup` files remain importable for backward compatibility and require their original passphrase; new backups are not written in that format.
+- Before writing, the app checks the format and schema version and validates every store row has an id. Invalid or newer backups are rejected without changing local data.
+- The user chooses Replace or Merge. Replace writes the incoming data in one transaction; Merge keeps the newer `updatedAt` copy for each id. Tombstones remain records and are handled by the same timestamp rule.
+- The write runs in one Dexie transaction. On an error, the transaction rolls back. A `restore` entry is written to the audit log; taking a backup updates `SyncMetadata.lastBackupAt`.
 
-Restore flow:
-1. The user picks a file. The envelope is parsed and checked (format, formatVersion supported, schemaVersion not newer than the app).
-2. The user enters the passphrase. Decryption failure shows one generic message, covering wrong passphrase and tampering.
-3. The payload is validated record by record with the Zod schemas. Any invalid record cancels the whole restore; nothing is written.
-4. A preview shows counts per store and the number of conflicts.
-5. The user chooses:
-   - Replace: all live data is replaced in one transaction.
-   - Merge: records are matched by `id`. The record with the newer `updatedAt` wins. Tombstones are honored when their `deletedAt` is newer.
-6. Before writing, the app offers an encrypted safety backup of the current data.
-7. The write runs in one Dexie transaction. On any error, the transaction rolls back and the data is unchanged.
-8. A `restore` entry is written to the audit log, and `SyncMetadata.lastBackupAt` is updated.
-
-Required tests: round trip for every store; wrong passphrase; one flipped byte in ciphertext, IV, salt or header; unsupported formatVersion; newer schemaVersion; invalid record causing full rollback; merge conflicts in both directions; tombstones; empty backup; large backup (10,000 records) within a time budget.
+Required tests: JSON export/read/restore round trip; invalid and newer JSON backup; legacy encrypted backup round trip and wrong passphrase; invalid contents causing no writes; merge conflicts in both directions; empty backup; large backup (10,000 records) within a time budget.
 
 Delete all local data: requires an export first (or an explicit "skip" with a warning), then typing a confirmation word. It deletes the database and clears the app's caches.
 
@@ -477,7 +462,7 @@ Each has the default I would apply if you do not change it.
 
 1. Aggregate meaning. Decided: additive, effective = individual + aggregate (section 6).
 2. Definition of an ICU visit. Decided: one record per patient per day, enforced per medical center (R5).
-3. Patient data. Decided: optional name, past medical history and events. Names are direct identifiers and conflict with the minimisation principle, so they stay on the device, are encrypted in backups and are left out of CSV and Markdown exports by default.
+3. Patient data. Decided: optional name, past medical history and events. Names are direct identifiers and conflict with the minimisation principle, so they stay on the device, are included in unencrypted JSON backups that users must protect, and are left out of CSV and Markdown report exports by default.
 4. App lock. Decided: none in v1.
 5. Starting catalog. Default: built-in techniques and non-OR procedure types (endoscopy, colonoscopy, ERCP, bronchoscopy, MRI sedation, CT-related procedures, interventional radiology, other), a starter list of surgical specialties, and no medical centers (you add them).
 6. Default language. Default: Persian, with English available.

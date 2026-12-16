@@ -10,7 +10,7 @@ import {
   NOT_A_BACKUP,
   WRONG_PASSPHRASE,
 } from '../../src/services/backup/envelope';
-import { createBackup, readBackup, restoreBackup, sealBackup } from '../../src/services/backup/backup';
+import { createBackup, createJsonBackup, readBackup, restoreBackup, sealBackup } from '../../src/services/backup/backup';
 import { BACKUP_STORES, type StoredRow } from '../../src/services/backup/stores';
 import { createCenterWithUnit, ICU_UNIT_ID } from '../fixtures';
 import { openTestDb } from '../helpers';
@@ -21,6 +21,41 @@ describe('backup store list', () => {
   it('matches the database tables, so no store is left out of a backup', async () => {
     const db = await openTestDb();
     expect([...BACKUP_STORES].sort()).toEqual(db.tables.map((table) => table.name).sort());
+  });
+});
+
+describe('portable JSON backup', () => {
+  it('exports readable JSON and restores all records without a passphrase', async () => {
+    const source = await openTestDb();
+    const center = await createCenterWithUnit(source, 'Central Hospital');
+    const patient = await new BaseRepository(source, source.patients).create({ name: 'Test Patient' });
+    await new IcuVisitRepository(source).createVisit({
+      medicalCenterId: center.id,
+      unitId: ICU_UNIT_ID,
+      visitDate: '2025-03-01',
+      patientId: patient.id,
+    });
+
+    const text = await createJsonBackup(source, '0.1.0');
+    expect(text).toContain('Test Patient');
+    expect(text).toContain('Central Hospital');
+
+    const target = await openTestDb();
+    const opened = await readBackup(text);
+    await restoreBackup(target, opened.stores, 'replace');
+
+    expect(await target.icuVisits.count()).toBe(1);
+    expect(await target.patients.count()).toBe(1);
+    expect((await target.medicalCenters.toArray())[0]?.name).toBe('Central Hospital');
+  });
+
+  it('rejects invalid JSON backup contents before restore', async () => {
+    const source = await openTestDb();
+    const text = await createJsonBackup(source, '0.1.0');
+    const invalid = JSON.parse(text) as { stores: { patients: unknown[] } };
+    invalid.stores.patients = [{}];
+
+    await expect(readBackup(JSON.stringify(invalid))).rejects.toThrow(INVALID_CONTENTS);
   });
 });
 

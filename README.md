@@ -2,12 +2,12 @@
 
 An offline-first Progressive Web App for anesthesiologists to record and analyse their clinical activity: ICU visits, operating-room cases, and non-operating-room anesthesia procedures.
 
-Status: first functional offline-first release in development. The app includes local ICU, OR and non-OR recording, aggregate counts, dashboard statistics, reports, bilingual settings, encrypted backup/restore, and a PWA shell with GitHub Pages deployment workflow. Automated browser tests exercise entry, reports, manifest and offline reload.
+Status: first functional offline-first release in development. The app includes local ICU, OR and non-OR recording, aggregate counts, dashboard statistics, reports, bilingual settings, portable JSON backup/restore, and a PWA shell with GitHub Pages deployment workflow. Older encrypted backups remain restorable. Automated browser tests exercise entry, reports, manifest and offline reload.
 
 ## Principles
 
 - All data stays on the device, in IndexedDB. There is no backend, no account and no analytics.
-- Patient data is optional and minimal. Backups are encrypted. Exports contain aggregates by default.
+- Patient data is optional and minimal. JSON backups are unencrypted and must be kept private. Exports contain aggregates by default.
 - Persian and English, Jalali and Gregorian calendars, light and dark themes.
 
 ## Planned stack
@@ -35,7 +35,7 @@ docs/         architecture, schema, backup format, user guide
 
 ## Privacy
 
-Do not commit personal data, backups, exports or environment secrets. The `.gitignore` excludes the common patterns (`*.plbackup`, `/exports/`, `.env*`), but review every commit before pushing.
+Do not commit personal data, backups, exports or environment secrets. The `.gitignore` excludes the common patterns (`*.plbackup`, `anesthesia-logbook-*.json`, `/exports/`, `.env*`), but review every commit before pushing.
 
 ## License
 

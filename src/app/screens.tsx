@@ -10,7 +10,7 @@ import { NonORProcedureRepository } from '../data/repositories/nonORProcedureRep
 import { AggregateActivityRepository } from '../data/repositories/aggregateActivityRepository';
 import { ReminderRepository, reminderStatus, sortReminders } from '../data/repositories/reminderRepository';
 import { addDays, todayCivil } from '../domain/calendar/civilDate';
-import { createBackup, readBackup, restoreBackup } from '../services/backup/backup';
+import { createJsonBackup, readBackup, restoreBackup } from '../services/backup/backup';
 import { toCsv, toMarkdown } from '../services/export/render';
 import { toJalali } from '../domain/calendar/jalali';
 import { resolvePeriod, toReportTable, type ReportGroup } from '../domain/reports/period';
@@ -372,13 +372,12 @@ function SettingsScreen({ db, data, version, onRefresh, onSettings, onCheckUpdat
     try { await new PatientRepository(db).updatePatient(patient.id, { name: nextName, pastMedicalHistory: nextHistory, events: nextEvents }); await onRefresh(); setMessage(t('success')); }
     catch (error) { setMessage(error instanceof Error ? error.message : t('error')); }
   };
-  const createEncryptedBackup = () => void (async () => {
+  const createJsonBackupFile = () => void (async () => {
     setMessage('');
     try {
-      if (passphrase.length < 12) throw new Error('Backup passphrase must be at least 12 characters.');
-      const text = await createBackup(db, passphrase, version);
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `anesthesia-logbook-${todayCivil()}.plbackup`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const text = await createJsonBackup(db, version);
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `anesthesia-logbook-${todayCivil()}.json`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage(t('success'));
     } catch (error) { setMessage(error instanceof Error ? error.message : t('error')); }
   })();
@@ -386,8 +385,7 @@ function SettingsScreen({ db, data, version, onRefresh, onSettings, onCheckUpdat
     const form = event.currentTarget;
     const file = (form.elements.namedItem('backupFile') as HTMLInputElement | null)?.files?.[0];
     if (!file) throw new Error('Select a backup file first.');
-    if (passphrase.length < 12) throw new Error('Backup passphrase must be at least 12 characters.');
-    const opened = await readBackup(await file.text(), passphrase);
+    const opened = await readBackup(await file.text(), passphrase || undefined);
     if (restoreMode === 'replace' && !window.confirm('Replace local records with this backup?')) return;
     await restoreBackup(db, opened.stores, restoreMode);
     setMessage(t('success'));
@@ -418,8 +416,9 @@ function SettingsScreen({ db, data, version, onRefresh, onSettings, onCheckUpdat
         <form className="inline-form top-gap" onSubmit={addTechnique}><input value={techniqueName} onChange={(event) => setTechniqueName(event.target.value)} placeholder={t('technique')} maxLength={120} required /><button className="button button-secondary">{t('addTechnique')}</button></form>
         {data.techniques.filter((item) => !item.key).map((item) => <div className="simple-list-row" key={item.id}><span>{localizedName(item.name, i18n.language)}</span><button className="text-button danger-text" onClick={() => void new BaseRepository(db, db.anesthesiaTechniques).softDelete(item.id).then(onRefresh)}>{t('delete')}</button></div>)}
       </article>
-      <article className="panel settings-card"><div className="panel-heading"><div><h2>{t('backup')}</h2><p>Encrypted with a passphrase you control.</p></div></div><label className="field"><span>{t('passphrase')}</span><input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="new-password" /></label><button className="button button-primary top-gap" onClick={createEncryptedBackup}>{t('backupCreate')}</button>
-        <form className="stack-form top-gap" onSubmit={importBackup}><label className="field"><span>{t('chooseBackup')}</span><input type="file" name="backupFile" accept=".plbackup,application/json" required /></label><label className="field"><span>{t('restoreMode')}</span><select value={restoreMode} onChange={(event) => setRestoreMode(event.target.value as typeof restoreMode)}><option value="merge">{t('merge')}</option><option value="replace">{t('replace')}</option></select></label><button className="button button-secondary">{t('backupRestore')}</button></form>
+      <article className="panel settings-card"><div className="panel-heading"><div><h2>{t('backup')}</h2><p>{t('backupWarning')}</p></div></div>
+        <button className="button button-primary" onClick={createJsonBackupFile}>{t('backupCreate')}</button>
+        <form className="stack-form top-gap" onSubmit={importBackup}><label className="field"><span>{t('chooseBackup')}</span><input type="file" name="backupFile" accept=".json,application/json,.plbackup,application/octet-stream" required /></label><label className="field"><span>{t('passphrase')}</span><input type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" /></label><label className="field"><span>{t('restoreMode')}</span><select value={restoreMode} onChange={(event) => setRestoreMode(event.target.value as typeof restoreMode)}><option value="merge">{t('merge')}</option><option value="replace">{t('replace')}</option></select></label><button className="button button-secondary">{t('backupRestore')}</button></form>
       </article>
       <article className="panel settings-card"><div className="panel-heading"><div><h2>{t('privacy')}</h2><p>{t('privacyText')}</p></div></div><div className="privacy-status"><span className="privacy-dot" /> IndexedDB · local device only</div><div className="button-row top-gap">{canInstall && <button className="button button-primary" onClick={() => void onInstall()}>{t('install')}</button>}<button className="button button-secondary" onClick={() => void checkUpdates()}>{t('checkUpdates')}</button><button className="button button-danger" onClick={() => void wipe()}>{t('deleteAll')}</button></div><p className="install-help">{t('installHelp')}</p><div className="version-row"><span>{t('appVersion')}</span><strong>{version}</strong></div></article>
     </div>

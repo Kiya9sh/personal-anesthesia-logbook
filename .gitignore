@@ -13,6 +13,7 @@ test-results/
 
 # Personal data: never commit backups or exports
 *.plbackup
+anesthesia-logbook-*.json
 /exports/
 tests/**/real-data/
 

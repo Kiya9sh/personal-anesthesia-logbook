@@ -3,6 +3,8 @@ import { BACKUP_STORES, type BackupStoreName, type StoredRow } from './stores';
 
 export const BACKUP_FORMAT = 'personal-anesthesia-logbook.backup';
 export const BACKUP_FORMAT_VERSION = 1;
+export const JSON_BACKUP_FORMAT = 'personal-anesthesia-logbook.json-backup';
+export const JSON_BACKUP_FORMAT_VERSION = 1;
 export const MIN_PASSPHRASE_LENGTH = 12;
 /** Iterations for new backups. Files that ask for fewer are refused, so a damaged file cannot weaken the key. */
 export const PBKDF2_ITERATIONS = 600_000;
@@ -11,6 +13,7 @@ const MAX_PBKDF2_ITERATIONS = 10_000_000;
 
 export const NOT_A_BACKUP = 'This file is not a valid logbook backup';
 export const WRONG_PASSPHRASE = 'Wrong passphrase, or the backup file is damaged';
+export const PASSPHRASE_REQUIRED = 'Enter the passphrase for this encrypted backup';
 export const NEWER_BACKUP = 'This backup was made by a newer version of the app. Update the app first';
 export const INVALID_CONTENTS = 'The backup contents are invalid, so nothing was restored';
 
@@ -67,4 +70,15 @@ const storesShape = Object.fromEntries(BACKUP_STORES.map((name) => [name, z.arra
 
 export const backupPayloadSchema = z.object({ stores: z.object(storesShape) });
 
+export const jsonBackupHeaderSchema = z.object({
+  format: z.literal(JSON_BACKUP_FORMAT),
+  formatVersion: z.literal(JSON_BACKUP_FORMAT_VERSION),
+  appVersion: z.string().max(40),
+  schemaVersion: z.number().int().min(1),
+  createdAt: z.string().min(1),
+});
+
+export const jsonBackupSchema = jsonBackupHeaderSchema.extend({ stores: z.object(storesShape) });
+
+export type JsonBackupHeader = z.infer<typeof jsonBackupHeaderSchema>;
 export type BackupStores = Record<BackupStoreName, StoredRow[]>;
