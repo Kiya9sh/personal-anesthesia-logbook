@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: read
+      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +29,9 @@ jobs:
         env:
           VITE_BASE: /personal-anesthesia-logbook/
       - uses: actions/configure-pages@v5
+        with:
+          # Creates the Pages site on first run, so deploying needs no manual switch-on.
+          enablement: true
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

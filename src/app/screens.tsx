@@ -14,7 +14,7 @@ import { createBackup, readBackup, restoreBackup } from '../services/backup/back
 import { toCsv, toMarkdown } from '../services/export/render';
 import { toJalali } from '../domain/calendar/jalali';
 import { resolvePeriod, toReportTable, type ReportGroup } from '../domain/reports/period';
-import type { AggregateActivity, AnesthesiaCase, AppSettings, CivilDate, ICUVisit, LocalizedName, MedicalCenter, NonORProcedure, Patient, PatientSex, Reminder } from '../domain/types';
+import type { AggregateActivity, AppSettings, CivilDate, LocalizedName, MedicalCenter, Patient, PatientSex, Reminder } from '../domain/types';
 import type { AppData } from './data';
 import type { LogbookDb } from '../data/db/logbookDb';
 import type { Editor } from './forms';
