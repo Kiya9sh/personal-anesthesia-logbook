@@ -30,9 +30,9 @@ test('records clinical activity, views reports, and reopens offline', async ({ p
   await page.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Endoscopy')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Reports' }).first().click();
+  await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
   await page.getByLabel('Group by').selectOption('procedure');
-  await expect(page.getByText('Appendectomy')).toBeVisible();
+  await expect(page.getByText('Appendectomy').first()).toBeVisible();
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     if (!link) throw new Error('PWA manifest link is missing');
@@ -45,6 +45,6 @@ test('records clinical activity, views reports, and reopens offline', async ({ p
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
-  await expect(page.getByText('Appendectomy')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Appendectomy').first()).toBeVisible();
 });

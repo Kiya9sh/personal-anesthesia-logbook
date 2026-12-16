@@ -7,7 +7,7 @@ import type { AppData } from './data';
 import type { LogbookDb } from '../data/db/logbookDb';
 import type { AnesthesiaCase, AggregateActivity, CivilDate, ICUVisit, NonORProcedure, PatientDemographics, UUID } from '../domain/types';
 import { addDays, todayCivil } from '../domain/calendar/civilDate';
-import { fromJalali, toJalali } from '../domain/calendar/jalali';
+import { fromJalali, jalaliMonthLength, toJalali } from '../domain/calendar/jalali';
 import { aggregateInputSchema, anesthesiaCaseInputSchema, icuVisitInputSchema, nonORProcedureInputSchema } from '../domain/schemas/clinical';
 import { IcuVisitRepository } from '../data/repositories/icuVisitRepository';
 import { AnesthesiaCaseRepository } from '../data/repositories/anesthesiaCaseRepository';
@@ -40,31 +40,129 @@ function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElemen
   return <label className="field field-wide"><span>{label}</span><textarea rows={3} {...props} /></label>;
 }
 
-export function CivilDateControl({ value, onChange, calendar, label }: { value: CivilDate; onChange: (value: CivilDate) => void; calendar: 'jalali' | 'gregorian'; label: string }) {
-  const display = (date: CivilDate) => {
-    if (!date) return '';
-    if (calendar === 'gregorian') return date;
-    const result = toJalali(date);
-    return `${result.year}/${String(result.month).padStart(2, '0')}/${String(result.day).padStart(2, '0')}`;
-  };
-  const [draft, setDraft] = useState(display(value));
-  useEffect(() => { if (value) setDraft(display(value)); }, [value, calendar]);
-  return <label className="field"><span>{label}{calendar === 'jalali' ? ' · YYYY/MM/DD' : ''}</span>
-    <input type={calendar === 'gregorian' ? 'date' : 'text'} inputMode={calendar === 'jalali' ? 'numeric' : undefined}
-      placeholder={calendar === 'jalali' ? '1404/01/01' : undefined} value={draft}
-      onChange={(event) => {
-        const next = event.target.value;
-        setDraft(next);
-        try {
-          if (calendar === 'gregorian') onChange(next as CivilDate);
-          else {
-            const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(next);
-            if (!match) { onChange('' as CivilDate); return; }
-            onChange(fromJalali({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) }));
-          }
-        } catch { onChange('' as CivilDate); }
-      }} required />
-  </label>;
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+const EARLIEST_SELECTABLE: CivilDate = '2000-01-01';
+
+function displayDate(date: CivilDate, calendar: 'jalali' | 'gregorian'): string {
+  if (!date) return '';
+  if (calendar === 'gregorian') return date;
+  const result = toJalali(date);
+  return `${result.year}/${pad2(result.month)}/${pad2(result.day)}`;
+}
+
+/** Reads a typed date. Returns null for anything that is not a whole, real day. */
+function parseTypedDate(text: string, calendar: 'jalali' | 'gregorian'): CivilDate | null {
+  if (calendar === 'gregorian') return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+  const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(text);
+  if (!match) return null;
+  try {
+    return fromJalali({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) });
+  } catch { return null; }
+}
+
+interface MonthView { year: number; month: number }
+
+function viewOfDate(date: CivilDate, calendar: 'jalali' | 'gregorian'): MonthView {
+  const source = date || todayCivil();
+  if (calendar === 'gregorian') {
+    return { year: Number(source.slice(0, 4)), month: Number(source.slice(5, 7)) };
+  }
+  const jalali = toJalali(source);
+  return { year: jalali.year, month: jalali.month };
+}
+
+function stepMonth(view: MonthView, delta: number): MonthView {
+  const index = view.year * 12 + (view.month - 1) + delta;
+  return { year: Math.floor(index / 12), month: ((index % 12) + 12) % 12 + 1 };
+}
+
+/** Every day of the month, in order, plus how many blank cells come before the first one. */
+function monthCells(view: MonthView, calendar: 'jalali' | 'gregorian'): { offset: number; days: CivilDate[] } {
+  if (calendar === 'gregorian') {
+    const length = new Date(Date.UTC(view.year, view.month, 0)).getUTCDate();
+    const days = Array.from({ length }, (_, index) => `${view.year}-${pad2(view.month)}-${pad2(index + 1)}`);
+    const first = new Date(Date.UTC(view.year, view.month - 1, 1)).getUTCDay();
+    return { offset: first, days };
+  }
+  const length = jalaliMonthLength(view.year, view.month);
+  const days = Array.from({ length }, (_, index) => fromJalali({ year: view.year, month: view.month, day: index + 1 }));
+  const first = new Date(`${days[0] ?? todayCivil()}T12:00:00Z`).getUTCDay();
+  // The Persian week starts on Saturday.
+  return { offset: (first + 1) % 7, days };
+}
+
+/** A bottom-sheet calendar. It only picks a day; typing into the field stays available next to it. */
+function DateDrawer({ value, calendar, label, allowFuture = false, onPick, onClose }: {
+  value: CivilDate; calendar: 'jalali' | 'gregorian'; label: string; allowFuture?: boolean;
+  onPick: (date: CivilDate) => void; onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [view, setView] = useState<MonthView>(() => viewOfDate(value, calendar));
+  const today = todayCivil();
+  const { offset, days } = monthCells(view, calendar);
+  const locale = calendar === 'jalali'
+    ? i18n.language === 'fa' ? 'fa-IR-u-ca-persian' : 'en-u-ca-persian'
+    : i18n.language === 'fa' ? 'fa-IR-u-ca-gregory' : 'en-US';
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${days[0] ?? today}T12:00:00Z`));
+  const weekdays = Array.from({ length: 7 }, (_, index) => {
+    const start = calendar === 'jalali' ? Date.UTC(2024, 0, 6) : Date.UTC(2024, 0, 7);
+    return new Intl.DateTimeFormat(i18n.language === 'fa' ? 'fa-IR' : 'en-US', { weekday: 'narrow' })
+      .format(new Date(start + index * 86_400_000));
+  });
+  return <div className="date-drawer-backdrop" role="presentation" onClick={onClose}>
+    <div className="date-drawer" role="dialog" aria-modal="true" aria-label={label} onClick={(event) => event.stopPropagation()}>
+      <div className="date-drawer-head">
+        <button type="button" className="icon-button" aria-label={t('previousMonth')} onClick={() => setView(stepMonth(view, -1))}>‹</button>
+        <strong>{monthLabel}</strong>
+        <button type="button" className="icon-button" aria-label={t('nextMonth')} onClick={() => setView(stepMonth(view, 1))}>›</button>
+      </div>
+      <div className="date-grid date-weekdays">{weekdays.map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
+      <div className="date-grid">
+        {Array.from({ length: offset }, (_, index) => <span key={`blank-${index}`} />)}
+        {days.map((day) => {
+          const disabled = day < EARLIEST_SELECTABLE || (!allowFuture && day > today);
+          return <button key={day} type="button" disabled={disabled}
+            className={`date-cell${day === value ? ' is-selected' : ''}${day === today ? ' is-today' : ''}`}
+            aria-label={displayDate(day, calendar)} onClick={() => onPick(day)}>{calendar === 'gregorian' ? Number(day.slice(8)) : toJalali(day).day}</button>;
+        })}
+      </div>
+      <div className="date-drawer-actions">
+        <button type="button" className="button button-quiet" onClick={() => onPick(today)}>{t('today')}</button>
+        <button type="button" className="button button-secondary" onClick={onClose}>{t('close')}</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/** A clinical day: typed into the field, or picked from the drawer calendar beside it. */
+export function CivilDateControl({ value, onChange, calendar, label, allowFuture = false, id }: {
+  value: CivilDate; onChange: (value: CivilDate) => void; calendar: 'jalali' | 'gregorian';
+  label: string; /** A follow-up may be due in the future; a clinical date may not. */ allowFuture?: boolean; id?: string;
+}) {
+  const { t } = useTranslation();
+  const fieldId = id ?? `date-${label.replace(/\W+/g, '-').toLowerCase()}`;
+  const [draft, setDraft] = useState(displayDate(value, calendar));
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setDraft(displayDate(value, calendar)); }, [value, calendar]);
+  return <div className="field">
+    <label htmlFor={fieldId}>{label}</label>
+    <div className="date-field">
+      <input id={fieldId} type={calendar === 'gregorian' ? 'date' : 'text'} inputMode={calendar === 'jalali' ? 'numeric' : undefined}
+        placeholder={calendar === 'jalali' ? '1404/01/01' : undefined} value={draft}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+          onChange(parseTypedDate(next, calendar) ?? '');
+        }} required />
+      <button type="button" className="date-pick-button" aria-label={`${label} · ${t('chooseDate')}`} onClick={() => setOpen(true)}>
+        <span aria-hidden="true">▦</span>
+      </button>
+    </div>
+    {calendar === 'jalali' && <small>YYYY/MM/DD</small>}
+    {open && <DateDrawer label={label} calendar={calendar} value={value} allowFuture={allowFuture} onClose={() => setOpen(false)}
+      onPick={(date) => { onChange(date); setOpen(false); }} />}
+  </div>;
 }
 
 function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLabel: string }) {
@@ -190,7 +288,7 @@ function ReminderFields({ calendar, value, onChange }: {
         <input value={value.reminder.reason} placeholder={t('reminderReasonHint')} maxLength={200}
           onChange={(event) => onChange({ ...value, reminder: { ...value.reminder, reason: event.target.value } })} />
       </label>
-      <CivilDateControl label={t('reminderDue')} calendar={calendar} value={value.reminder.dueDate}
+      <CivilDateControl label={t('reminderDue')} calendar={calendar} value={value.reminder.dueDate} allowFuture
         onChange={(dueDate) => onChange({ ...value, reminder: { ...value.reminder, dueDate } })} />
       <label className="field field-wide"><span>{t('notes')} <small>· {t('optional')}</small></span>
         <input value={value.reminder.notes ?? ''} maxLength={2000}

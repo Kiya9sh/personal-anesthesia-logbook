@@ -8,8 +8,12 @@ import { Screen, type Section } from './screens';
 import { useServiceWorker } from '../platform/serviceWorker';
 
 const APP_VERSION = __APP_VERSION__;
-const SECTIONS: Section[] = ['dashboard', 'icu', 'or', 'nonOr', 'reminders', 'reports', 'settings'];
-const SECTION_GLYPHS: Record<Section, string> = { dashboard: '▦', icu: '✚', or: '⌁', nonOr: '◇', reminders: '◷', reports: '▤', settings: '⚙' };
+const SECTIONS: Section[] = ['dashboard', 'icu', 'or', 'nonOr', 'reminders', 'settings'];
+const SECTION_GLYPHS: Record<Section, string> = { dashboard: '▦', icu: '✚', or: '⌁', nonOr: '◇', reminders: '◷', settings: '⚙' };
+/** Short tab labels: the bottom bar fits six tabs only when the longest name is abbreviated. */
+const SECTION_SHORT_KEYS: Record<Section, string> = { dashboard: 'dashboard', icu: 'icu', or: 'navOr', nonOr: 'nonOr', reminders: 'reminders', settings: 'settings' };
+/** Section keys that used to have a tab of their own and now live inside another screen. */
+const LEGACY_SECTIONS: Record<string, Section> = { reports: 'dashboard' };
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -23,8 +27,9 @@ function getDatabase(): Promise<LogbookDb> {
 }
 
 function currentSection(): Section {
-  const key = window.location.hash.replace(/^#\/?/, '') as Section;
-  return SECTIONS.includes(key) ? key : 'dashboard';
+  const key = window.location.hash.replace(/^#\/?/, '');
+  if (SECTIONS.includes(key as Section)) return key as Section;
+  return LEGACY_SECTIONS[key] ?? 'dashboard';
 }
 
 export function App() {
@@ -123,7 +128,7 @@ export function App() {
         <button className="avatar-button" onClick={() => navigate('settings')} aria-label={t('settings')}>A</button>
       </header>
       <main className="content-area"><Screen section={section} db={db} data={data} version={APP_VERSION} onRefresh={refresh} onSettings={updateSettings} onCheckUpdates={checkForUpdate} canInstall={Boolean(installPrompt)} onInstall={install} onNavigate={navigate} /></main>
-      <footer className="mobile-nav">{SECTIONS.map((item) => <button key={item} className={section === item ? 'active' : ''} onClick={() => navigate(item)}><span>{SECTION_GLYPHS[item]}</span><small>{t(item)}</small></button>)}</footer>
+      <footer className="mobile-nav">{SECTIONS.map((item) => <button key={item} className={section === item ? 'active' : ''} onClick={() => navigate(item)}><span>{SECTION_GLYPHS[item]}</span><small>{t(SECTION_SHORT_KEYS[item])}</small></button>)}</footer>
     </div>
     {needRefresh && <div className="update-toast" role="alert"><div><strong>{t('updateAvailable')}</strong><small>Updates never modify IndexedDB records.</small></div><button className="button button-primary button-small" onClick={() => void safelyApplyUpdate()}>{t('updateNow')}</button><button className="icon-button" onClick={dismissUpdate} aria-label={t('later')}>×</button></div>}
   </div>;

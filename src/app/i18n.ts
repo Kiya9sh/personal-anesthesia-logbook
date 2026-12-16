@@ -38,6 +38,8 @@ const en = {
   daysLeft: 'in {{count}} days', daysOverdue: '{{count}} days overdue',
   age: 'Age (years)', ageShort: 'Age', sex: 'Sex', sexFemale: 'Female', sexMale: 'Male', sexOther: 'Other',
   demographics: 'Age and sex', yearsShort: 'y', notSet: '—',
+  chooseDate: 'Pick a date', previousMonth: 'Previous month', nextMonth: 'Next month', today: 'Today', close: 'Close',
+  navOr: 'OR',
 };
 
 const fa: typeof en = {
@@ -77,6 +79,8 @@ const fa: typeof en = {
   daysLeft: '{{count}} روز دیگر', daysOverdue: '{{count}} روز گذشته',
   age: 'سن (سال)', ageShort: 'سن', sex: 'جنسیت', sexFemale: 'زن', sexMale: 'مرد', sexOther: 'سایر',
   demographics: 'سن و جنسیت', yearsShort: 'سال', notSet: '—',
+  chooseDate: 'انتخاب تاریخ', previousMonth: 'ماه قبل', nextMonth: 'ماه بعد', today: 'امروز', close: 'بستن',
+  navOr: 'اتاق عمل',
 };
 
 void i18n.use(initReactI18next).init({

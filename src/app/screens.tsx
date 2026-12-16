@@ -21,7 +21,7 @@ import type { Editor } from './forms';
 import { AggregateForm, CivilDateControl, IcuForm, NonOrForm, OrForm } from './forms';
 import { groupedReport, totalsFor } from './reporting';
 
-export type Section = 'dashboard' | 'icu' | 'or' | 'nonOr' | 'reports' | 'reminders' | 'settings';
+export type Section = 'dashboard' | 'icu' | 'or' | 'nonOr' | 'reminders' | 'settings';
 
 function formatDate(date: CivilDate, calendar: 'jalali' | 'gregorian', language: string): string {
   if (calendar === 'jalali') {
@@ -204,7 +204,7 @@ function RemindersScreen({ db, data, calendar, onRefresh }: RemindersProps) {
       <form className="entry-form" onSubmit={(event) => void save(event)}>
         <div className="form-grid">
           <label className="field field-wide"><span>{t('reminderReason')}</span><input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('reminderReasonHint')} maxLength={200} required /></label>
-          <CivilDateControl label={t('reminderDue')} calendar={calendar} value={dueDate} onChange={setDueDate} />
+          <CivilDateControl label={t('reminderDue')} calendar={calendar} value={dueDate} onChange={setDueDate} allowFuture />
           <label className="field"><span>{t('patient')}</span><select value={patientId} onChange={(event) => setPatientId(event.target.value)}><option value="">{t('noPatient')}</option>{data.patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name || 'Unnamed patient'}</option>)}</select></label>
           <label className="field"><span>{t('center')}</span><select value={centerId} onChange={(event) => setCenterId(event.target.value)}><option value="">{t('notSet')}</option>{data.centers.map((center) => <option key={center.id} value={center.id}>{center.name}</option>)}</select></label>
           <label className="field field-wide"><span>{t('notes')} <small>· {t('optional')}</small></span><input value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={2000} /></label>
@@ -276,10 +276,11 @@ function DashboardScreen({ data, calendar, onNavigate }: DashboardProps) {
       <article className="panel reminders-panel"><div className="panel-heading"><div><h2>{t('upcomingReminders')}</h2><p>{data.reminders.filter((item) => item.completedAt === null).length} {t('reminders')}</p></div>{onNavigate && data.reminders.length > 0 && <button className="text-button" onClick={() => onNavigate('reminders')}>{t('openReminders')}</button>}</div>
         {openReminders.length === 0 ? <EmptyState>{t('noReminders')}</EmptyState> : <div className="reminder-list">{openReminders.map((reminder) => <div key={reminder.id} className={`reminder-row is-${reminderTone(reminder)}`}><div className="reminder-main"><div className="reminder-title"><strong>{reminder.reason}</strong></div><small>{formatDate(reminder.dueDate, calendar, i18n.language)}{reminder.patientId ? ` · ${data.patients.find((patient) => patient.id === reminder.patientId)?.name ?? ''}` : ''}</small></div></div>)}</div>}
       </article></div>
+    <ReportBlock data={data} calendar={calendar} />
   </section>;
 }
 
-function ReportScreen({ data, calendar }: DashboardProps) {
+function ReportBlock({ data, calendar }: { data: AppData; calendar: 'jalali' | 'gregorian' }) {
   const { t, i18n } = useTranslation();
   const today = todayCivil();
   const jalaliNow = toJalali(today);
@@ -302,8 +303,8 @@ function ReportScreen({ data, calendar }: DashboardProps) {
     const url = URL.createObjectURL(new Blob([text], { type }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <section className="screen">
-    <div className="screen-heading"><div><div className="eyebrow">{t('appName')}</div><h1>{t('reports')}</h1><p>Explore activity by time, center, procedure, and technique.</p></div></div>
+  return <div className="report-block">
+    <div className="screen-heading"><div><div className="eyebrow">{t('dashboard')}</div><h2 className="block-title">{t('reports')}</h2><p>Explore activity by time, center, procedure, and technique.</p></div></div>
     <div className="panel filter-panel"><div className="form-grid report-filters"><label className="field"><span>{t('reportPeriod')}</span><select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="daily">{t('daily')}</option><option value="monthly">{t('monthly')}</option><option value="annual">{t('annual')}</option><option value="custom">{t('custom')}</option></select></label>
       {period === 'custom' && <><CivilDateControl label={t('from')} value={from} onChange={setFrom} calendar={calendar} /><CivilDateControl label={t('to')} value={to} onChange={setTo} calendar={calendar} /></>}
       <label className="field"><span>{t('groupBy')}</span><select value={group} onChange={(event) => setGroup(event.target.value as ReportGroup)}><option value="medicalCenter">{t('hospital')}</option><option value="procedure">{t('byProcedure')}</option><option value="technique">{t('byTechnique')}</option></select></label>
@@ -313,7 +314,7 @@ function ReportScreen({ data, calendar }: DashboardProps) {
     <div className="panel records-panel"><div className="panel-heading"><div><h2>{t('totals')}</h2><p>{table.rows.length} groups · {range.from} – {range.to}</p></div><div className="button-row"><button className="button button-secondary" disabled={!validRange} onClick={() => download(toCsv(table), 'anesthesia-report.csv', 'text/csv;charset=utf-8')}>{t('exportCsv')}</button><button className="button button-secondary" disabled={!validRange} onClick={() => download(toMarkdown(table), 'anesthesia-report.md', 'text/markdown;charset=utf-8')}>{t('exportMarkdown')}</button></div></div>
       {table.rows.length === 0 ? <EmptyState>{t('noRecords')}</EmptyState> : <div className="table-scroll"><table><thead><tr>{table.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{table.rows.map((row, index) => <tr key={`${String(row[0])}-${index}`}>{row.map((cell, column) => <td key={`${index}-${column}`}>{cell}</td>)}</tr>)}</tbody></table></div>}
     </div>
-  </section>;
+  </div>;
 }
 
 function SettingsScreen({ db, data, version, onRefresh, onSettings, onCheckUpdates, canInstall, onInstall }: {
@@ -435,7 +436,6 @@ export function Screen({ section, db, data, version, onRefresh, onSettings, onCh
   if (section === 'icu') return <ClinicalScreen db={db} data={data} kind="icu" calendar={data.settings.calendar} onRefresh={onRefresh} />;
   if (section === 'or') return <ClinicalScreen db={db} data={data} kind="or" calendar={data.settings.calendar} onRefresh={onRefresh} />;
   if (section === 'nonOr') return <ClinicalScreen db={db} data={data} kind="nonOr" calendar={data.settings.calendar} onRefresh={onRefresh} />;
-  if (section === 'reports') return <ReportScreen data={data} calendar={data.settings.calendar} />;
   if (section === 'reminders') return <RemindersScreen db={db} data={data} calendar={data.settings.calendar} onRefresh={onRefresh} />;
   return <SettingsScreen db={db} data={data} version={version} onRefresh={onRefresh} onSettings={onSettings} onCheckUpdates={onCheckUpdates} canInstall={canInstall} onInstall={onInstall} />;
 }

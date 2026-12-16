@@ -16,11 +16,11 @@ export class PatientRepository extends BaseRepository<Patient> {
     super(db, db.patients);
   }
 
-  createPatient(input: unknown): Promise<Patient> {
+  async createPatient(input: unknown): Promise<Patient> {
     return this.create(patientInputSchema.parse(input));
   }
 
-  updatePatient(id: string, input: unknown): Promise<Patient> {
+  async updatePatient(id: string, input: unknown): Promise<Patient> {
     return this.update(id, patientInputSchema.parse(input));
   }
 }
