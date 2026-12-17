@@ -40,6 +40,32 @@ function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElemen
   return <label className="field field-wide"><span>{label}</span><textarea rows={3} {...props} /></label>;
 }
 
+function TechniquePicker({ label, options, value, onChange, error }: {
+  label: string;
+  options: Array<{ id: UUID; label: string }>;
+  value: UUID[] | undefined;
+  onChange: (ids: UUID[]) => void;
+  error?: string;
+}) {
+  const { t } = useTranslation();
+  const selected = value ?? [];
+  return <fieldset className="technique-picker field-wide">
+    <legend>{label}</legend>
+    <small>{t('techniqueSelectionHelp')}</small>
+    {options.length === 0 ? <small>{t('noTechniquesAvailable')}</small> : <div className="technique-options">
+      {options.map((option) => {
+        const checked = selected.includes(option.id);
+        return <label key={option.id} className={`technique-option${checked ? ' is-selected' : ''}`}>
+          <input type="checkbox" checked={checked}
+            onChange={(event) => onChange(event.target.checked ? [...selected, option.id] : selected.filter((id) => id !== option.id))} />
+          <span>{option.label}</span>
+        </label>;
+      })}
+    </div>}
+    <small className={error ? 'field-error' : 'technique-count'} aria-live="polite">{error ?? t('selectedTechniques', { count: selected.length })}</small>
+  </fieldset>;
+}
+
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 const EARLIEST_SELECTABLE: CivilDate = '2000-01-01';
 
@@ -415,9 +441,9 @@ export function OrForm(props: FormProps<AnesthesiaCase>) {
       </SelectInput>
       <TextInput label={t('procedureText')} {...register('procedureText', { setValueAs: (value: string) => value.trim() || undefined })} />
       <Controller control={control} name="patientId" render={({ field }) => <PatientField data={data} db={db} value={field.value} onChange={field.onChange} onRefresh={onRefresh} />} />
-      <label className="field field-wide"><span>{t('technique')}</span><select multiple size={Math.min(4, Math.max(data.techniques.length, 2))} {...register('techniqueIds')}>
-        {data.techniques.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{i18n.language === 'fa' ? item.name.fa ?? item.name.en : item.name.en}</option>)}
-      </select><small>Use Ctrl/Command to select more than one.</small></label>
+      <Controller control={control} name="techniqueIds" render={({ field }) => <TechniquePicker label={t('technique')}
+        options={data.techniques.filter((item) => item.isActive).map((item) => ({ id: item.id, label: i18n.language === 'fa' ? item.name.fa ?? item.name.en : item.name.en }))}
+        value={field.value} onChange={field.onChange} error={errors.techniqueIds?.message} />} />
       <SelectInput label={t('asa')} {...register('asaClass', { valueAsNumber: true })} error={errors.asaClass?.message}>
         {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>ASA {value}</option>)}
       </SelectInput>
@@ -463,9 +489,9 @@ export function NonOrForm(props: FormProps<NonORProcedure>) {
         {options.map((item) => <option key={item.id} value={item.id}>{i18n.language === 'fa' ? item.name.fa ?? item.name.en : item.name.en}</option>)}
       </SelectInput>
       <Controller control={control} name="patientId" render={({ field }) => <PatientField data={data} db={db} value={field.value} onChange={field.onChange} onRefresh={onRefresh} />} />
-      <label className="field field-wide"><span>{t('technique')}</span><select multiple size={Math.min(4, Math.max(data.techniques.length, 2))} {...register('techniqueIds')}>
-        {data.techniques.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{i18n.language === 'fa' ? item.name.fa ?? item.name.en : item.name.en}</option>)}
-      </select></label>
+      <Controller control={control} name="techniqueIds" render={({ field }) => <TechniquePicker label={t('technique')}
+        options={data.techniques.filter((item) => item.isActive).map((item) => ({ id: item.id, label: i18n.language === 'fa' ? item.name.fa ?? item.name.en : item.name.en }))}
+        value={field.value} onChange={field.onChange} error={errors.techniqueIds?.message} />} />
       <SelectInput label={t('asa')} {...register('asaClass', { setValueAs: (value: string) => value ? Number(value) : undefined })}>
         <option value="">—</option>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>ASA {value}</option>)}
       </SelectInput>

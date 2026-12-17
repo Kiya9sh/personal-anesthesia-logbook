@@ -21,6 +21,8 @@ test('records clinical activity, views reports, and reopens offline', async ({ p
   await page.getByRole('button', { name: 'Add entry' }).click();
   await page.getByLabel('Medical center').selectOption({ label: 'Central Hospital' });
   await page.getByRole('textbox', { name: 'Procedure description' }).fill('Appendectomy');
+  await page.getByRole('checkbox', { name: 'Spinal' }).check();
+  await expect(page.getByRole('checkbox', { name: 'Spinal' })).toBeChecked();
   await page.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Appendectomy')).toBeVisible();
 
@@ -28,9 +30,14 @@ test('records clinical activity, views reports, and reopens offline', async ({ p
   await page.getByRole('button', { name: 'Add entry' }).click();
   await page.getByLabel('Medical center').selectOption({ label: 'Central Hospital' });
   await page.getByRole('button', { name: 'Save record' }).click();
-  await expect(page.getByText('Endoscopy')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Endoscopy', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
+  const calendarToggle = page.getByRole('group', { name: 'Calendar' });
+  await calendarToggle.getByRole('button', { name: 'Gregorian' }).click();
+  await expect(calendarToggle.getByRole('button', { name: 'Gregorian' })).toHaveAttribute('aria-pressed', 'true');
+  await calendarToggle.getByRole('button', { name: 'Jalali' }).click();
+  await expect(calendarToggle.getByRole('button', { name: 'Jalali' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByLabel('Group by').selectOption('procedure');
   await expect(page.getByText('Appendectomy').first()).toBeVisible();
   const manifest = await page.evaluate(async () => {

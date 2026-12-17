@@ -225,6 +225,7 @@ function RemindersScreen({ db, data, calendar, onRefresh }: RemindersProps) {
 interface DashboardProps { data: AppData; calendar: 'jalali' | 'gregorian'; onNavigate?: (section: Section) => void; }
 function DashboardScreen({ data, calendar, onNavigate }: DashboardProps) {
   const { t, i18n } = useTranslation();
+  const [chartCalendar, setChartCalendar] = useState<'jalali' | 'gregorian'>(calendar);
   const now = new Date();
   const today = todayCivil();
   const jalaliToday = toJalali(today);
@@ -240,15 +241,18 @@ function DashboardScreen({ data, calendar, onNavigate }: DashboardProps) {
     name: center.shortName || center.name,
     activity: totalsFor(data, yearStart(now), todayCivil(), center.id).effective,
   })).map((center) => ({ name: center.name, total: center.activity.ICU + center.activity.OR + center.activity.NON_OR }));
+  const chartYear = chartCalendar === 'jalali' ? jalaliToday.year : now.getFullYear();
   const chartData = Array.from({ length: 12 }, (_, index) => {
-    const date = calendar === 'jalali'
-      ? resolvePeriod({ kind: 'jalaliMonth', year: Math.floor((jalaliToday.year * 12 + jalaliToday.month - 1 - (11 - index)) / 12), month: ((jalaliToday.year * 12 + jalaliToday.month - 1 - (11 - index)) % 12 + 12) % 12 + 1 })
-      : resolvePeriod({ kind: 'gregorianMonth', year: now.getFullYear(), month: index + 1 });
+    const date = chartCalendar === 'jalali'
+      ? resolvePeriod({ kind: 'jalaliMonth', year: chartYear, month: index + 1 })
+      : resolvePeriod({ kind: 'gregorianMonth', year: chartYear, month: index + 1 });
     const start = date.from;
     const end = date.to > today ? today : date.to;
     const totals = end < start ? { ICU: 0, OR: 0, NON_OR: 0 } : totalsFor(data, start, end).effective;
     const monthDate = new Date(`${start}T12:00:00Z`);
-    const locale = calendar === 'jalali' ? 'fa-IR-u-ca-persian' : i18n.language === 'fa' ? 'fa-IR-u-ca-gregory' : 'en-US';
+    const locale = chartCalendar === 'jalali'
+      ? i18n.language === 'fa' ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-persian'
+      : i18n.language === 'fa' ? 'fa-IR-u-ca-gregory' : 'en-US';
     return { month: monthDate.toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' }), ICU: totals.ICU, OR: totals.OR, 'Non-OR': totals.NON_OR };
   });
   const days = Array.from({ length: 35 }, (_, index) => {
@@ -268,7 +272,10 @@ function DashboardScreen({ data, calendar, onNavigate }: DashboardProps) {
   return <section className="screen">
     <div className="screen-heading"><div><div className="eyebrow">{t('subtitle')}</div><h1>{t('dashboard')}</h1><p>{formatDate(todayCivil(), calendar, i18n.language)}</p></div><span className="local-badge">● Local-only data</span></div>
     <div className="stats-grid"><StatCard title={t('visits')} value={monthTotals.effective.ICU} symbol="＋" detail={`${yearTotals.effective.ICU} ${t('year').toLocaleLowerCase()}`} /><StatCard title={t('cases')} value={monthTotals.effective.OR} symbol="⌕" detail={`${yearTotals.effective.OR} ${t('year').toLocaleLowerCase()}`} /><StatCard title={t('procedures')} value={monthTotals.effective.NON_OR} symbol="◉" detail={`${yearTotals.effective.NON_OR} ${t('year').toLocaleLowerCase()}`} /><StatCard title={t('totalActivity')} value={monthTotals.effective.ICU + monthTotals.effective.OR + monthTotals.effective.NON_OR} symbol="↗" detail={t('month')} /></div>
-    <div className="dashboard-grid"><article className="panel chart-panel"><div className="panel-heading"><div><h2>{t('monthlyActivity')}</h2><p>{calendar === 'jalali' ? jalaliToday.year : now.getFullYear()}</p></div><span className="legend"><i className="legend-dot teal" /> ICU <i className="legend-dot blue" /> OR <i className="legend-dot gold" /> Non-OR</span></div>
+    <div className="dashboard-grid"><article className="panel chart-panel"><div className="panel-heading"><div><h2>{t('monthlyActivity')}</h2><p>{chartYear}</p></div><div className="chart-heading-tools"><div className="calendar-toggle" role="group" aria-label={t('calendar')}>
+      <button type="button" aria-pressed={chartCalendar === 'gregorian'} onClick={() => setChartCalendar('gregorian')}>{t('gregorian')}</button>
+      <button type="button" aria-pressed={chartCalendar === 'jalali'} onClick={() => setChartCalendar('jalali')}>{t('jalali')}</button>
+    </div><span className="legend"><i className="legend-dot teal" /> ICU <i className="legend-dot blue" /> OR <i className="legend-dot gold" /> Non-OR</span></div></div>
       <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} barGap={3}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e9eeec" /><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#75827f', fontSize: 12 }} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#75827f', fontSize: 12 }} /><Tooltip cursor={{ fill: '#eff5f4' }} /><Bar dataKey="ICU" fill="#0c756d" radius={[4, 4, 0, 0]} /><Bar dataKey="OR" fill="#4b78a8" radius={[4, 4, 0, 0]} /><Bar dataKey="Non-OR" fill="#dda951" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
     </article><article className="panel calendar-panel"><div className="panel-heading"><div><h2>{t('activityCalendar')}</h2><p>Last 35 days</p></div></div><div className="calendar-grid">{days.map((day) => <div key={day.date} title={`${formatDate(day.date, calendar, i18n.language)} · ${day.count}`} className="calendar-cell" style={{ opacity: day.count ? 0.35 + 0.65 * day.count / daysMax : 0.18 }}><span>{new Date(`${day.date}T12:00:00`).getDate()}</span></div>)}</div><div className="calendar-foot"><span>Less</span><i /><i /><i /><i /><span>More</span></div></article>
     <article className="panel center-panel"><div className="panel-heading"><div><h2>{t('centerComparison')}</h2><p>{t('year')}</p></div></div>{centerTotals.length === 0 ? <EmptyState>{t('noCenters')}</EmptyState> : <div className="center-bars">{centerTotals.map((center) => <div className="center-bar-row" key={center.name}><span>{center.name}</span><div className="bar-track"><i style={{ width: `${Math.max(2, center.total / Math.max(1, ...centerTotals.map((item) => item.total)) * 100)}%` }} /></div><b>{center.total}</b></div>)}</div>}</article>
